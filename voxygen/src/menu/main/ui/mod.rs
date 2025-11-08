@@ -305,7 +305,7 @@ impl Controls {
         server: Option<String>,
     ) -> Self {
         let version = common::util::DISPLAY_VERSION_LONG.clone();
-        let alpha = format!("Veloren {}", common::util::DISPLAY_VERSION.as_str());
+        let alpha = format!("Wolvenveil {}", common::util::DISPLAY_VERSION.as_str());
 
         let credits = Ron::<Credits>::load_expect_cloned("credits").into_inner();
 

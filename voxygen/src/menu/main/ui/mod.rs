@@ -177,6 +177,7 @@ pub enum Event {
     DeleteServer {
         server_index: usize,
     },
+    ToggleMusic,
 }
 
 pub struct LoginInfo {
@@ -289,6 +290,7 @@ enum Message {
     TrustPromptCancel,
     CloseError,
     DeleteServer,
+    ToggleMusic,
     /* Note: Keeping in case we re-add the disclaimer
      *AcceptDisclaimer, */
 }
@@ -599,30 +601,24 @@ impl Controls {
                 }
             },
             Message::CloseError => {
-                if let Screen::Login { error, .. } = &mut self.screen {
-                    *error = None;
-                }
+                self.screen = Screen::Login {
+                    screen: Box::default(),
+                    error: None,
+                };
             },
             Message::DeleteServer => {
-                if let Some(server_index) = self.selected_server_index {
-                    events.push(Event::DeleteServer { server_index });
+                if let Some(index) = self.selected_server_index {
+                    events.push(Event::DeleteServer { server_index: index });
                     self.selected_server_index = None;
                 }
             },
-            /* Note: Keeping in case we re-add the disclaimer */
-            /*Message::AcceptDisclaimer => {
-                if let Screen::Disclaimer { .. } = &self.screen {
-                    events.push(Event::DisclaimerAccepted);
-                    self.screen = Screen::Login {
-                        screen: login::Screen::default(),
-                        error: None,
-                    };
-                }
-            },*/
+            Message::ToggleMusic => {
+                events.push(Event::ToggleMusic);
+            },
         }
     }
 
-    // Connection successful of failed
+    // Connection successful or failed
     fn exit_connect_screen(&mut self) {
         if matches!(&self.screen, Screen::Connecting { .. }) {
             self.screen = Screen::Login {

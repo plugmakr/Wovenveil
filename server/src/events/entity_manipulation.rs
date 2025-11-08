@@ -545,12 +545,13 @@ pub struct DestroyEventData<'a> {
     energies: WriteStorage<'a, Energy>,
     character_states: WriteStorage<'a, CharacterState>,
     death_effects: WriteStorage<'a, DeathEffects>,
+    death_markers: WriteStorage<'a, comp::DeathMarker>,
     players: ReadStorage<'a, Player>,
     clients: ReadStorage<'a, Client>,
-    uids: ReadStorage<'a, Uid>,
-    positions: ReadStorage<'a, Pos>,
+    uids: WriteStorage<'a, Uid>,
+    positions: WriteStorage<'a, Pos>,
     healths: WriteStorage<'a, Health>,
-    bodies: ReadStorage<'a, Body>,
+    bodies: WriteStorage<'a, Body>,
     poises: ReadStorage<'a, Poise>,
     groups: ReadStorage<'a, Group>,
     alignments: ReadStorage<'a, Alignment>,
@@ -955,6 +956,59 @@ impl ServerEvent for DestroyEvent {
                 }
                 if let Some(mut character_state) = data.character_states.get_mut(ev.entity) {
                     *character_state = CharacterState::default();
+                }
+
+                // Drop player's inventory items at death location
+                if let (Some(pos), Some(uid), Some(inventory)) = (
+                    data.positions.get(ev.entity),
+                    data.uids.get(ev.entity),
+                    data.inventories.get(ev.entity),
+                ) {
+                    // Extract all items from player's inventory
+                    let items: Vec<_> = inventory.slots_with_id()
+                        .filter_map(|(_, slot)| slot.as_ref().cloned())
+                        .collect();
+                    
+                    // Store position for map marker
+                    let death_pos = pos.0;
+                    let map_pos = Vec2::new(death_pos.x as i32, death_pos.y as i32);
+                    
+                    // Drop all items at death location
+                    let mut rng = rand::rng();
+                    for item in items {
+                        let offset = Vec3::new(
+                            rng.random_range(-0.5..0.5),
+                            rng.random_range(-0.5..0.5),
+                            0.25,
+                        );
+                        create_item_drop.emit(CreateItemDropEvent {
+                            pos: Pos(death_pos + offset),
+                            vel: comp::Vel(Vec3::zero()),
+                            ori: comp::Ori::from(Dir::random_2d(&mut rng)),
+                            item: PickupItem::new(item, *data.program_time, false),
+                            loot_owner: Some(LootOwner::new(
+                                LootOwnerKind::Player(*uid),
+                                false,
+                            )),
+                        });
+                    }
+                    
+                    // Add map marker so player can see death location on map
+                    if let Some(client) = data.clients.get(ev.entity) {
+                        client.send_fallible(ServerGeneral::MapMarker(
+                            comp::MapMarkerUpdate::Owned(comp::MapMarkerChange::Update(map_pos))
+                        ));
+                    }
+                    
+                    // Clear the player's inventory after dropping items
+                    if let Some(mut player_inv) = data.inventories.get_mut(ev.entity) {
+                        let slot_ids: Vec<_> = player_inv.slots_with_id()
+                            .map(|(slot_id, _)| slot_id)
+                            .collect();
+                        for slot_id in slot_ids {
+                            player_inv.remove(slot_id);
+                        }
+                    }
                 }
 
                 false

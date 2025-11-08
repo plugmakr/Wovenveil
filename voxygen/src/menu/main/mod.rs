@@ -533,6 +533,14 @@ impl PlayState for MainMenuState {
                         .settings
                         .save_to_file_warn(&global_state.config_dir);
                 },
+                MainMenuEvent::ToggleMusic => {
+                    let music_volume = &mut global_state.settings.audio.music_volume;
+                    music_volume.muted = !music_volume.muted;
+                    global_state.audio.set_music_volume(music_volume.get_checked());
+                    global_state
+                        .settings
+                        .save_to_file_warn(&global_state.config_dir);
+                },
             }
         }
 

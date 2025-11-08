@@ -30,6 +30,7 @@ pub struct Screen {
     servers_button: button::State,
     credits_button: button::State,
     language_select_button: button::State,
+    music_toggle_button: button::State,
 
     error_okay_button: button::State,
 
@@ -72,6 +73,13 @@ impl Screen {
             //     button_style,
             //     None,
             // ),
+            neat_button(
+                &mut self.music_toggle_button,
+                "Toggle Music",
+                FILL_FRAC_ONE,
+                button_style,
+                Some(Message::ToggleMusic),
+            ),
             neat_button(
                 &mut self.language_select_button,
                 i18n.get_msg("common-languages"),
